@@ -1,0 +1,132 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movie Surprise</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 30px 16px;
+      background: #171717;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    main {
+      max-width: 500px;
+      margin: 40px auto;
+    }
+    h1 { font-size: 32px; }
+    #poster {
+      width: 220px;
+      max-width: 80%;
+      border-radius: 12px;
+      margin: 20px auto;
+    }
+    #details {
+      color: #cccccc;
+      line-height: 1.6;
+    }
+    button {
+      background: #d2a65a;
+      color: #171717;
+      border: none;
+      padding: 15px 24px;
+      border-radius: 8px;
+      font-size: 15px;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+    button:disabled { opacity: .5; }
+    #status { color: #d2a65a; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Your Next Movie</h1>
+    <p>Discover something new to watch.</p>
+
+    <p id="status">Ready for a movie?</p>
+
+    <img id="poster" hidden alt="Movie poster">
+
+    <h2 id="title"></h2>
+    <p id="details"></p>
+    <p id="description"></p>
+
+    <button id="surprise">Surprise Me</button>
+  </main>
+
+  <script>
+    const HISTORY_KEY = "movieGiftSeenIds";
+
+    async function recommendMovie() {
+      const button = document.getElementById("surprise");
+      const status = document.getElementById("status");
+
+      button.disabled = true;
+      status.textContent = "Finding your movie...";
+
+      try {
+        const seen = JSON.parse(
+          localStorage.getItem(HISTORY_KEY) || "[]"
+        );
+
+        const response = await fetch(
+          "/.netlify/functions/recommend",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ exclude: seen })
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Could not find a movie.");
+        }
+
+        const movie = await response.json();
+
+        if (!movie.id || seen.includes(movie.id)) {
+          throw new Error("Please try again.");
+        }
+
+        seen.push(movie.id);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(seen));
+
+        document.getElementById("title").textContent =
+          movie.title;
+
+        document.getElementById("details").textContent =
+          `${movie.year || "Year unknown"} · ${movie.language || "Unknown language"} · ${movie.rating ? "Rating: " + movie.rating : ""}`;
+
+        document.getElementById("description").textContent =
+          movie.overview || "Discover this movie!";
+
+        const poster = document.getElementById("poster");
+
+        if (movie.poster) {
+          poster.src = movie.poster;
+          poster.hidden = false;
+        } else {
+          poster.hidden = true;
+        }
+
+        status.textContent = "Your movie is ready!";
+      } catch (error) {
+        status.textContent = error.message +
+          " Please try again later.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById("surprise")
+      .addEventListener("click", recommendMovie);
+
+    recommendMovie();
+  </script>
+</body>
+</html>
